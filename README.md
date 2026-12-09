@@ -1,73 +1,55 @@
-# React + TypeScript + Vite
+# Geography School
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+An interactive world map for geography teachers. It runs in the browser, needs no account or API key, and is
+hosted for free on Cloudflare Pages.
 
-Currently, two official plugins are available:
+- Three maps: political (light, made for outline and border work), satellite, and topographic (OpenTopoMap,
+  with official national maps where they exist, cut at their borders).
+- Globe or flat view, 3D relief and buildings, a latitude/longitude grid, borders and labels on or off, and the
+  first-level regions of any country.
+- Place search that works offline: countries, capitals, cities, and villages worldwide, in English, Bulgarian and
+  Italian names. Streets and districts come from an online geocoder.
+- A ruler (great-circle distance) and markers with a photo of the spot.
+- English, Bulgarian and Italian interface.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Map kit
 
-## React Compiler
+The same map, without the teaching tools, for other people's sites: one script, `/kit/map.js`, built with the
+site. See [docs/map-kit.md](docs/map-kit.md).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Develop
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```sh
+npm install
+npm run dev      # dev server
+npm test         # unit tests (node --test)
+npm run lint
+npm run build    # typecheck, then the site into dist/ and the map kit into dist/kit/
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Cloudflare Pages builds `npm run build` and serves `dist/`. Response headers (caching, CORS for the kit) are in
+[public/_headers](public/_headers).
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Data
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Everything the map needs that can be hosted here is in `public/`, built by the scripts in `scripts/`:
+
+| Data | Built by | From |
+| ---- | -------- | ---- |
+| `data/omt/` low-zoom vector tiles (z0-z4) | `buildOverviewTiles.mjs` | OpenFreeMap (OpenStreetMap) |
+| `data/countries.json` and country tints | `buildCountries.sh` | Natural Earth |
+| `data/admin1/` country regions | `buildAdmin1.mjs` | geoBoundaries |
+| `data/topo-masks/` national map borders | `buildTopoMasks.mjs` | geoBoundaries |
+| `data/cities/`, `data/villages/` search places | `processGeoNames.cjs`, `processAllCountries.cjs`, `buildVillages.mjs`, `compactPlaces.cjs` | GeoNames |
+| `fonts/glyphs/` map label fonts | | OpenFreeMap (Noto Sans) |
+
+Map tiles above zoom 4, imagery and elevation come live from their providers. Their credits show in the map's
+corner.
+
+## Licences of the sources
+
+- OpenStreetMap data (ODbL) via OpenFreeMap; GeoNames (CC BY 4.0); Natural Earth (public domain); geoBoundaries
+  (per country).
+- Satellite: EOxCloudless (CC BY-NC-SA, non-commercial) and Esri World Imagery (Esri's terms).
+- Topographic: OpenTopoMap (CC BY-SA) and the national mapping agencies listed in
+  `src/components/Map/mapMeta.ts`; elevation from Mapterhorn; 3D buildings from Overture Maps.

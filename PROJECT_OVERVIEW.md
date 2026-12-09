@@ -1,134 +1,46 @@
-# Geography School Map - Project Overview
+# Geography School: how it is built
 
-## Core Idea
+React 19 + TypeScript + Vite 8, MapLibre GL JS 6 for the map, FlexSearch for place search, framer-motion for UI
+animation. No server: a static site on Cloudflare Pages.
 
-A **premium, minimalist web-based interactive map application** designed specifically for geography teachers. The application provides professional-grade cartographic tools in a beautiful, distraction-free interface that works seamlessly across devices and automatically adapts to the user's system theme.
+## Layout
 
-### Primary Use Case
-Enable geography teachers to:
-- **Teach with precision**: Draw on maps, place markers, and measure distances with geodesic accuracy
-- **Visualize different perspectives**: Switch between Political, Physical, Satellite, and Topographic map layers
-- **Navigate continents**: Quickly jump to different regions (Europe, Asia, Africa, Australia, Americas, Antarctica)
-- **Work efficiently**: Minimalist UI that doesn't interfere with the teaching experience
-
-## Technology Stack
-
-### Core Framework
-- **Vite + React + TypeScript**: Modern, fast development with type safety
-- **MapLibre GL JS**: Open-source, vector-capable mapping engine (free alternative to Mapbox)
-- **Lucide React**: Professional SVG icon library
-
-### Specialized Libraries
-- **@mapbox/mapbox-gl-draw**: Polygon and line drawing capabilities
-- **@turf/turf**: Precise geodesic calculations for measurements
-- **System Theme Detection**: Automatic dark/light mode based on OS preferences
-
-### Styling Philosophy
-- **Vanilla CSS with CSS Variables**: Maximum control and theming flexibility
-- **Glassmorphism Design**: Backdrop blur effects for modern, premium feel
-- **"Void" Aesthetic**: High-contrast minimalism (inspired by Design Award 2025 standards)
-
-## Development Journey
-
-### Phase 1: Foundation (Initial Setup)
-✅ Vite project initialization with React + TypeScript  
-✅ MapLibre GL JS integration with Europe-focused view  
-✅ Basic navigation controls (zoom, pan, rotate)  
-✅ Premium CSS theme system with dark mode
-
-### Phase 2: UI/UX Design
-✅ Floating dock navigation (bottom-center)  
-✅ Glassmorphic panels and controls  
-✅ Tool icons (Draw, Marker, Measure, Layers)  
-✅ Removed generic Vite boilerplate for clean slate
-
-### Phase 3: Core Functionality
-✅ MapboxDraw integration for polygon/line drawing  
-✅ Point marker placement  
-✅ Real-time distance and area measurements (km/km²)  
-✅ Live measurement display in UI
-
-### Phase 4: Map Content Expansion
-✅ **Political Map**: Administrative boundaries (Carto Positron)  
-✅ **Physical Map**: Terrain features (Esri World Physical)  
-✅ **Satellite Map**: Aerial imagery (Esri World Imagery)  
-✅ **Topographic Map**: Contour lines and elevation (OpenTopoMap)  
-✅ Continent navigation system (7 continents with precise coordinates)
-
-### Phase 5: Refinement (Based on User Feedback)
-✅ Replaced emojis with professional Lucide React icons  
-✅ Added `user-select: none` to prevent text selection  
-✅ Language switcher (English, Bulgarian, Italian)  
-✅ "Developed by Eptesicus Labs" attribution in info button  
-✅ System theme auto-detection and switching
-
-### Phase 6: Critical UX Fixes
-✅ **Cursor Behavior**: Crosshair for draw/measure, pointer for marker  
-✅ **Map Dragging**: Disabled during drawing to prevent accidental panning  
-✅ **Glassmorphism on Controls**: Applied blur effects to map navigation buttons  
-✅ **Icon-Only Language Switcher**: Minimized to single globe icon  
-✅ **Info Button**: Expandable attribution panel in bottom-left  
-✅ **Panel Exclusivity**: Only one panel (layers/language/info) open at a time  
-✅ **Enhanced Blur**: Increased backdrop-filter from 12px to 16px for stronger effect
-
-## Key Features
-
-### Map Tools
-- **Draw (✎)**: Polygon drawing mode with cursor feedback
-- **Marker (📍)**: Point placement on map
-- **Measure (📏)**: Line drawing with real-time km calculations
-- **Layers (❏)**: Quick access to map style switcher
-
-### Map Styles (All Free Resources)
-1. **Political**: Clean, light-themed administrative map
-2. **Physical**: Terrain-focused geography
-3. **Satellite**: High-resolution aerial imagery
-4. **Topographic**: Detailed contours and elevation
-
-### User Experience
-- **System Theme Sync**: Automatically matches OS dark/light mode
-- **Panel Management**: Smart panel closing (only one open at a time)
-- **Glassmorphism**: 16px backdrop blur for premium visual depth
-- **Responsive Controls**: All UI elements adapt to interaction state
-
-## Architecture Highlights
-
-### Component Structure
 ```
 src/
-├── components/
-│   ├── Map/
-│   │   ├── MapContainer.tsx (Core map + drawing tools)
-│   │   ├── MapContainer.css (Cursor styles + control glassmorphism)
-│   │   └── mapStyles.ts (Layer definitions + continent coords)
-│   └── UI/
-│       ├── Overlay.tsx (Main UI orchestration)
-│       ├── LanguageSwitcher.tsx (Icon-only language selector)
-│       └── Attribution.tsx (Expandable info button)
-├── hooks/
-│   └── useTheme.ts (System theme detection)
-└── styles/
-    └── theme.css (Global CSS variables for dark/light modes)
+  App.tsx                 app state (layer, language, overlays, tool); fetches the map chunk from the start
+  components/Map/
+    MapContainer.tsx      React shell around the map controller
+    mapController.ts      owns the MapLibre map: basemaps, overlays, 3D, globe, ruler, markers, camera
+    mapStyleDef.ts        the one MapLibre style holding all three basemaps; switching fades layers, not styles
+    mapMeta.ts            style ids, credits, the national topographic maps
+    omtProtocol.ts        omt:// vector tiles: z0-z4 from public/data/omt, z5+ live from OpenFreeMap
+    satProtocol.ts        sat:// satellite tiles, demProtocol.ts dem:// elevation tiles
+    topoClip.ts           topoclip:// national topographic maps cut at their borders (masks in topoMasks.ts)
+    pmtilesProtocol.ts    Overture 3D buildings (PMTiles), loaded the first time 3D is on
+    tileCache.ts          the in-memory tile cache and in-flight dedupe the protocols share
+    prewarm.ts            starts the MapLibre worker and the first tiles while the map chunk downloads
+    zoomBurst.ts          holds back optional work during fast wheel or pinch zooms
+    satelliteBuildings.ts colours 3D buildings from the photo under them
+    starfield.ts          the sky around the globe
+  components/UI/          Overlay (all controls), TopBar, SearchBar, LayerMenu, RightStack, CoordinatesReadout
+  kit/map.ts              the map kit for other sites (docs/map-kit.md)
+  utils/
+    searchEngine.ts       starts the search worker; searchWorker.ts holds the FlexSearch index
+    site.ts               the origin the code came from, where data and fonts are fetched
+    translations.ts       en / bg / it interface text
+public/                   data, fonts, _headers (see README)
+scripts/                  rebuild the data in public/
+tests/                    node --test: style, tiles, masks, search maths, cache, geometry
 ```
 
-### State Management
-- **Tool State**: Managed in `Overlay.tsx` and passed to `MapContainer`
-- **Panel Exclusivity**: Coordinated via toggle handlers in `Overlay`
-- **Theme**: Automatic via `useTheme` hook (listens to `prefers-color-scheme`)
+## Decisions worth knowing
 
-## Build Status
-✅ **Production Build**: Successful  
-✅ **TypeScript**: Zero errors  
-✅ **Bundle Size**: ~1.29 MB (includes MapLibre + drawing libraries)
-
-## Next Steps (Potential Enhancements)
-- Add translation strings for UI labels (currently only language switcher dropdown is translated)
-- Implement continent navigation UI (architecture exists, needs UI buttons)
-- Add custom map styles (currently uses free public tile servers)
-- Performance optimization with code-splitting for large libraries
-- Add keyboard shortcuts for power users
-- Implement drawing shape editing (move, resize, delete)
-
----
-
-**Built with precision for geography education.**
+- One style for every basemap. Switching basemap changes layer visibility and opacity, so MapLibre never
+  reloads the style and tiles already loaded stay.
+- Custom tile protocols put every tile through one cache with in-flight dedupe, so the same tile is never
+  fetched twice, and let the controller prefetch the destination of a fly-to or zoom step.
+- Low zooms are served by this site (`public/data/omt`, ~20x smaller than OpenFreeMap's), which removes the
+  external round trips from the first paint.
+- Search builds its index in a worker from compact JSON; a country's villages load once the map is over it.
+- Data and fonts are fetched from the origin the code came from (`src/utils/site.ts`), which is what lets the map
+  kit run on other sites.
