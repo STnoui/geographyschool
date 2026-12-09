@@ -5,9 +5,10 @@ import {
     type MapLanguage, type MapStyleId
 } from './mapMeta.ts';
 import { TOPO_BOUNDS } from './topoBounds.ts';
+import { SITE } from '../../utils/site.ts';
 
 // label glyphs are served by this site (public/fonts/glyphs, OpenFreeMap's Noto Sans)
-const GLYPHS = '/fonts/glyphs/{fontstack}/{range}.pbf';
+const GLYPHS = `${SITE}/fonts/glyphs/{fontstack}/{range}.pbf`;
 // a cloud-free 2024 Sentinel-2 mosaic: even colour from space down to towns (10 m pixels, so it ends at zoom 13);
 // CC BY-NC-SA 4.0, which allows a non-commercial educational site with the credit above
 export const IMAGERY_OVERVIEW = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg';

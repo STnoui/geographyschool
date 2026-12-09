@@ -1,6 +1,7 @@
 import { addProtocol, type AddProtocolAction } from 'maplibre-gl';
 import { OMT_PLANET_URL, OMT_PROTOCOL, OMT_OVERVIEW_MAX_ZOOM } from './mapMeta';
 import { takePrefetchedTile } from './prewarm';
+import { SITE } from '../../utils/site';
 import { createTileCache, type TilePayload } from './tileCache';
 
 // Serves compact same-origin overview tiles (/data/omt/{z}/{x}/{y}.pbf) for z0-z4 and streams
@@ -39,7 +40,7 @@ export function warmOmtRemote(): void {
 
 async function fetchTileRaw(z: string, x: string, y: string, signal: AbortSignal): Promise<TilePayload<ArrayBuffer>> {
     if (Number(z) <= OMT_OVERVIEW_MAX_ZOOM) {
-        const path = `/data/omt/${z}/${x}/${y}.pbf`;
+        const path = `${SITE}/data/omt/${z}/${x}/${y}.pbf`;
         const prefetched = takePrefetchedTile(path);
         if (prefetched) {
             const tile = await prefetched;

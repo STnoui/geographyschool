@@ -28,6 +28,12 @@ export const ATTRIBUTION: Record<MapStyleId, Credit[]> = {
     ]
 };
 
+/** the credit line for a basemap, with the official topographic maps in view (codes of TOPO_MAPS) */
+export const credits = (style: MapStyleId, topoMaps: string[]): Credit[] => [
+    ...ATTRIBUTION[style],
+    ...(style === 'topographic' ? topoMaps.flatMap((code): Credit[] => [{ text: ' · ' }, ...TOPO_MAPS[code].credit]) : [])
+];
+
 // keyless sources: OpenFreeMap (vector tiles; z0-z4 served compactly from /data/omt via omtProtocol.ts, z5-z14 live)
 export const OMT_PROTOCOL = 'omt';
 export const OMT_PLANET_URL = 'https://tiles.openfreemap.org/planet';

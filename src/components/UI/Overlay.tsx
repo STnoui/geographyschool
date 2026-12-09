@@ -9,7 +9,7 @@ import CoordinatesReadout from './CoordinatesReadout';
 import { warmCountryOptions } from '../../utils/countryNames';
 import { useWindowSize } from '../../hooks/useWindowSize';
 import { useOnClickOutside } from '../../hooks/useOnClickOutside';
-import { ATTRIBUTION, MAP_STYLES, TOPO_MAPS, type Credit, type MapStyleId } from '../Map/mapStyles';
+import { MAP_STYLES, credits, type MapStyleId } from '../Map/mapStyles';
 import type { MapTool } from '../Map/mapController';
 import { springs } from '../../utils/animations';
 import type { SearchResult } from '../../utils/searchEngine';
@@ -342,7 +342,7 @@ const Overlay = ({
             </AnimatePresence>
 
             <div className={`map-attribution ${onDark ? 'on-dark' : ''}`}>
-                {[...ATTRIBUTION[currentLayer], ...(currentLayer === 'topographic' ? topoMaps.flatMap((code): Credit[] => [{ text: ' · ' }, ...TOPO_MAPS[code].credit]) : [])]
+                {credits(currentLayer, topoMaps)
                     .map(({ text, href }, i) => (href ? <a key={i} href={href} target="_blank" rel="noopener noreferrer">{text}</a> : <span key={i}>{text}</span>))}
             </div>
         </div>

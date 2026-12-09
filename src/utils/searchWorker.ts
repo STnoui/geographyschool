@@ -3,6 +3,7 @@
 import FlexSearch from 'flexsearch';
 import type { GeoLocation, SearchRequest, SearchResponse, SearchResult } from './searchEngine';
 import { editDistanceWithin, looseMatch } from './searchMath';
+import { SITE } from './site';
 
 /** a place as scripts/compactPlaces.cjs writes it: name, lat * 1e4, lng * 1e4, population, the rest */
 type PlaceRow = [string, number, number, number, { a?: string; bg?: string; it?: string; alt?: string[]; cap?: 1 }?];
@@ -248,9 +249,9 @@ function indexCountries(curated: GeoLocation[], rows: CountryRow[]) {
     }));
 }
 
-async function fetchJson<T>(url: string): Promise<T> {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+async function fetchJson<T>(path: string): Promise<T> {
+    const response = await fetch(`${SITE}${path}`);
+    if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
     return response.json();
 }
 

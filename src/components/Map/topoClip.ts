@@ -4,6 +4,7 @@ import {
     TOPO_MASKS, TOPO_MASK_GRID_ZOOM, TOPO_MASK_FINE_ZOOM,
     TOPO_OTM_UNION10, TOPO_OTM_UNION_ZOOM
 } from './topoMasks.ts';
+import { SITE } from '../../utils/site.ts';
 
 // The tiles of each TOPO_MAPS map cut at its country's land borders (masks from scripts/buildTopoMasks.mjs), as
 // `topoclip://<ISO3>/{z}/{x}/{y}`:
@@ -118,7 +119,7 @@ const masks = new Map<string, Promise<Mask>>();
 const loadMask = (code: string) => {
     let mask = masks.get(code);
     if (!mask) {
-        mask = fetch(`/data/topo-masks/${code}.json`).then(async response => {
+        mask = fetch(`${SITE}/data/topo-masks/${code}.json`).then(async response => {
             if (!response.ok) throw new Error(`topo mask ${code}: ${response.status}`);
             return toMask(await response.json() as MaskJson);
         });

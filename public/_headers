@@ -1,6 +1,10 @@
 # Cloudflare Pages response headers
 # Docs: https://developers.cloudflare.com/pages/configuration/headers/
 
+# the map kit (/kit/map.js, docs/map-kit.md) runs on other sites and loads its scripts, data and fonts from here
+/*
+  Access-Control-Allow-Origin: *
+
 /
   Cache-Control: public, max-age=0, must-revalidate
 
@@ -9,6 +13,16 @@
 
 # Vite content-hashed JS, CSS, and worker bundles never change at a given URL
 /assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# the map kit: /kit/map.js keeps its name, so a new build reaches other sites at once; its chunks, CSS and workers are hashed
+/kit/map.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/kit/chunks/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/kit/assets/*
   Cache-Control: public, max-age=31536000, immutable
 
 # Self-hosted UI fonts and Noto Sans SDF glyphs: their names carry no version, so not immutable

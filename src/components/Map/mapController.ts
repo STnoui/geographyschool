@@ -21,6 +21,7 @@ import { installPrewarmedWorkerHandoff } from './prewarm';
 import type { createSatelliteBuildings } from './satelliteBuildings';
 import { setSearchView } from '../../utils/searchEngine';
 import type { Translation } from '../../utils/translations';
+import { SITE } from '../../utils/site';
 
 setWorkerUrl(workerUrl);
 // 24 allows a full 24-tile desktop raster grid (satellite/topo) to fetch in one HTTP/2 wave instead of two
@@ -30,6 +31,8 @@ export type MapTool = 'marker' | 'measure-distance' | null;
 
 export interface MapCallbacks {
     initialLang?: MapLanguage;
+    /** where the map opens; without it, over Europe with a short zoom-in */
+    initialView?: { center: [number, number]; zoom: number };
     onLoad: () => void;
     onMeasure: (measurement: string) => void;
     /** a tool finished on its own: the marker was placed, the second ruler point was set */
@@ -172,8 +175,8 @@ export function createMapController(container: HTMLElement, callbacks: MapCallba
     const map = new MapLibre({
         container,
         style: styleForLanguage(initialLang),
-        center: [20, 50], // Europe
-        zoom: 2.6,
+        center: callbacks.initialView?.center ?? [20, 50],
+        zoom: callbacks.initialView?.zoom ?? 2.6,
         minZoom: 1.2,
         maxZoom: 18,
         attributionControl: false, // credited in the UI, see ATTRIBUTION
@@ -795,7 +798,7 @@ export function createMapController(container: HTMLElement, callbacks: MapCallba
         if (omt) omt.roundZoom = true;
         callbacks.onLoad();
         publish(true);
-        map.easeTo({ zoom: 3.5, duration: 2400, easing: t => 1 - (1 - t) ** 4 });
+        if (!callbacks.initialView) map.easeTo({ zoom: 3.5, duration: 2400, easing: t => 1 - (1 - t) ** 4 });
         // once the intro settles, pre-resolve OpenFreeMap TileJSON + TLS so the first zoom past z4 has no serial stall
         map.once('idle', () => {
             if (!destroyed) warmOmtRemote();
@@ -803,6 +806,7 @@ export function createMapController(container: HTMLElement, callbacks: MapCallba
     });
 
     return {
+        map,
         setTool,
         zoomIn: () => zoomByStep(1),
         zoomOut: () => zoomByStep(-1),
@@ -932,7 +936,7 @@ export function createMapController(container: HTMLElement, callbacks: MapCallba
             setVisible('admin-fill', visible);
             setVisible('admin-line', visible);
             setVisible(ADMIN_LABEL_LAYER_ID, visible && labelsVisible);
-            map.getSource<GeoJSONSource>('admin')?.setData(valid ? `/data/admin1/${valid}.json` : EMPTY);
+            map.getSource<GeoJSONSource>('admin')?.setData(valid ? `${SITE}/data/admin1/${valid}.json` : EMPTY);
         },
 
         setLanguage(next: MapLanguage) {

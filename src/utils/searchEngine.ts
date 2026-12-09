@@ -1,5 +1,6 @@
 // Offline place search. The index lives in a worker (searchWorker.ts): building it from
 // megabytes of JSON used to freeze the page.
+import searchWorkerUrl from './searchWorker.ts?worker&url';
 
 export interface GeoLocation {
     id: string;
@@ -31,6 +32,13 @@ export type SearchResponse =
     | { type: 'failed'; message: string }
     | { type: 'results'; id: number; results: SearchResult[] };
 
+/** browsers start a worker only from the page's own origin; ours, on another site (the map kit), starts from a stub that imports it */
+function sameOriginWorkerUrl(url: string): string {
+    const href = new URL(url, location.href).href;
+    if (href.startsWith(`${location.origin}/`)) return url;
+    return URL.createObjectURL(new Blob([`import ${JSON.stringify(href)};`], { type: 'text/javascript' }));
+}
+
 let worker: Worker | null = null;
 let ready: Promise<void> | null = null;
 let latestId = 0;
@@ -41,7 +49,7 @@ let view: SearchRequest | null = null;
 /** starts the worker and resolves once the base index (countries, capitals, cities) is searchable */
 export function initializeSearchEngine(): Promise<void> {
     ready ??= new Promise<void>((resolve, reject) => {
-        worker = new Worker(new URL('./searchWorker.ts', import.meta.url), { type: 'module' });
+        worker = new Worker(sameOriginWorkerUrl(searchWorkerUrl), { type: 'module' });
         if (view) worker.postMessage(view);
         worker.onerror = event => reject(new Error(event.message));
         worker.onmessage = (event: MessageEvent<SearchResponse>) => {

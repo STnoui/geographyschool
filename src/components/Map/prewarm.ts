@@ -2,6 +2,8 @@
 // in parallel with the lazy MapContainer chunk, collapsing 4 serial round trips into 1 wave
 // without delaying index.js / FCP.
 
+import { SITE } from '../../utils/site';
+
 interface PrefetchedTile {
     data: ArrayBuffer;
     cacheControl: string | null;
@@ -13,14 +15,15 @@ let prewarmedWorker: Worker | null = null;
 let prewarmedWorkerUrl: string | null = null;
 let started = false;
 
-const INITIAL_TILES = ['/data/omt/2/2/1.pbf', '/data/omt/2/1/1.pbf'];
+// absolute, as omtProtocol.ts asks for them
+const INITIAL_TILES = [`${SITE}/data/omt/2/2/1.pbf`, `${SITE}/data/omt/2/1/1.pbf`];
 
 function preloadGlyph(range: string): void {
     const link = document.createElement('link');
     link.rel = 'preload';
     link.as = 'fetch';
     link.crossOrigin = 'anonymous';
-    link.href = `/fonts/glyphs/Noto%20Sans%20Bold/${range}.pbf`;
+    link.href = `${SITE}/fonts/glyphs/Noto%20Sans%20Bold/${range}.pbf`;
     document.head.appendChild(link);
 }
 
