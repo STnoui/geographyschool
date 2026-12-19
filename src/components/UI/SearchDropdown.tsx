@@ -6,9 +6,10 @@ import type { SearchResult } from '../../utils/searchEngine';
 import type { Translation } from '../../utils/translations';
 
 interface SearchDropdownProps {
+    listboxId: string;
     results: SearchResult[];
-    /** 'loading' before the index exists, 'empty' once a search came back with nothing */
-    status: 'loading' | 'empty' | 'results';
+    /** 'loading' before the index exists, 'error' if boot failed, 'empty' once a search came back with nothing */
+    status: 'loading' | 'error' | 'empty' | 'results';
     isVisible: boolean;
     /** reports the height of what is shown, which the bar grows to */
     onHeight: (height: number) => void;
@@ -39,7 +40,16 @@ const Highlighted = ({ text, highlight }: { text: string; highlight: string }) =
     return <>{text.slice(0, at)}<mark>{text.slice(at, at + highlight.length)}</mark>{text.slice(at + highlight.length)}</>;
 };
 
-const SearchDropdown = ({ results, status, isVisible, onHeight, selectedIndex, onSelect, onHover, highlightText, language, translations }: SearchDropdownProps) => {
+const safeRegionName = (display: Intl.DisplayNames, code: string | undefined): string | undefined => {
+    if (!code) return undefined;
+    try {
+        return display.of(code);
+    } catch {
+        return undefined;
+    }
+};
+
+const SearchDropdown = ({ listboxId, results, status, isVisible, onHeight, selectedIndex, onSelect, onHover, highlightText, language, translations }: SearchDropdownProps) => {
     const list = useRef<HTMLDivElement>(null);
     const regionNames = useMemo(() => new Intl.DisplayNames(language, { type: 'region' }), [language]);
 
@@ -77,19 +87,23 @@ const SearchDropdown = ({ results, status, isVisible, onHeight, selectedIndex, o
                     {status === 'loading' && (
                         <div className="search-message"><Icon name="spinner" size={18} className="spin" />{translations.search.loading}</div>
                     )}
+                    {status === 'error' && (
+                        <div className="search-message" role="alert">{translations.search.loadFailed}</div>
+                    )}
                     {status === 'empty' && (
                         <div className="search-message">{translations.search.noResults} “{highlightText}”</div>
                     )}
                     {status === 'results' && (
-                        <div ref={list} className="search-results" role="listbox">
+                        <div ref={list} id={listboxId} className="search-results" role="listbox">
                             {results.map((result, index) => {
                                 const { icon, color } = TYPES[result.type];
                                 const typeLabel = translations.search[result.type];
                                 const name = (language === 'bg' ? result.nameBg : language === 'it' ? result.nameIt : undefined) ?? result.name;
-                                const country = result.countryCode ? regionNames.of(result.countryCode) : undefined;
+                                const country = safeRegionName(regionNames, result.countryCode);
                                 return (
                                     <m.div
                                         key={result.id}
+                                        id={`${listboxId}-option-${index}`}
                                         role="option"
                                         aria-selected={index === selectedIndex}
                                         className="search-result"

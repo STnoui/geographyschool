@@ -207,8 +207,6 @@ export const clipRingToBox = (
     return pts;
 };
 
-let canvas: HTMLCanvasElement | null = null;
-
 const load: AddProtocolAction = async (params, abortController) => {
     const [code, z, x, y] = params.url.slice(TOPO_CLIP_PROTOCOL.length + 3).split('/');
     const template = TOPO_MAPS[code]?.tiles;
@@ -245,16 +243,12 @@ const load: AddProtocolAction = async (params, abortController) => {
     }
     const blob = await response.blob();
     const image = await createImageBitmap(blob);
-    canvas ??= document.createElement('canvas');
     const { width, height } = image;
+    // per-tile canvas avoids concurrent border tiles clobbering pixels before createImageBitmap(canvas) snapshots
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
     const ctx = canvas.getContext('2d')!;
-    if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width;
-        canvas.height = height;
-    } else {
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.clearRect(0, 0, width, height);
-    }
     ctx.drawImage(image, 0, 0);
     image.close();
     const pad = 2 / (n * width);

@@ -13,6 +13,7 @@ interface PrefetchedTile {
 const prefetchedTiles = new Map<string, Promise<PrefetchedTile | null>>();
 let prewarmedWorker: Worker | null = null;
 let prewarmedWorkerUrl: string | null = null;
+let nativeWorkerRestore: (() => void) | null = null;
 let started = false;
 
 // absolute, as omtProtocol.ts asks for them
@@ -81,14 +82,26 @@ export function installPrewarmedWorkerHandoff(): void {
     prewarmedWorkerUrl = null;
     const NativeWorker = globalThis.Worker;
     let used = false;
+    const restore = () => {
+        if (globalThis.Worker === PatchedWorker) globalThis.Worker = NativeWorker;
+        nativeWorkerRestore = null;
+        if (!used) worker.terminate();
+    };
     const PatchedWorker = function (this: unknown, url: string | URL, options?: WorkerOptions) {
         if (!used && new URL(String(url), location.href).href === expected) {
             used = true;
             globalThis.Worker = NativeWorker;
+            nativeWorkerRestore = null;
             return worker;
         }
         return new NativeWorker(url, options);
     } as unknown as typeof Worker;
     PatchedWorker.prototype = NativeWorker.prototype;
     globalThis.Worker = PatchedWorker;
+    nativeWorkerRestore = restore;
+}
+
+/** Restores globalThis.Worker and terminates the prewarmed worker if MapLibre did not claim it. */
+export function restorePrewarmedWorkerHandoff(): void {
+    nativeWorkerRestore?.();
 }

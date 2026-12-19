@@ -140,8 +140,15 @@ const Overlay = ({
     }, []);
 
     const toggleFullscreen = () => {
-        const request = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-        request.catch(error => console.error('[fullscreen]', error));
+        if (document.fullscreenElement) {
+            if (typeof document.exitFullscreen === 'function') {
+                document.exitFullscreen().catch(error => console.error('[fullscreen]', error));
+            }
+            return;
+        }
+        const requestFullscreen = document.documentElement.requestFullscreen;
+        if (document.fullscreenEnabled === false || typeof requestFullscreen !== 'function') return;
+        requestFullscreen.call(document.documentElement).catch(error => console.error('[fullscreen]', error));
     };
 
     useOnClickOutside(dockRef, closeLayers);
@@ -214,6 +221,7 @@ const Overlay = ({
                         onClick={onToggleGlobe}
                         title={globe ? translations.view.flat : translations.view.globe}
                         aria-label={globe ? translations.view.flat : translations.view.globe}
+                        aria-pressed={globe}
                     >
                         <GlobeMapIcon flat={globe} size={22} />
                     </button>

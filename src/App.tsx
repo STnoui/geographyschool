@@ -19,9 +19,13 @@ const LANGUAGE_KEY = 'language';
 /** the language chosen last time, else the browser's if we have it, else English */
 function initialLanguage(): SupportedLanguage {
   const known = (code: string | null | undefined): code is SupportedLanguage => Boolean(code && code in translations);
-  const saved = localStorage.getItem(LANGUAGE_KEY);
-  if (known(saved)) return saved;
-  return navigator.languages.map(tag => tag.slice(0, 2)).find(known) ?? 'en';
+  try {
+    const saved = localStorage.getItem(LANGUAGE_KEY);
+    if (known(saved)) return saved;
+  } catch {
+    // storage unavailable (private mode or sandboxed iframe)
+  }
+  return navigator.languages?.map(tag => tag.slice(0, 2)).find(known) ?? 'en';
 }
 
 function App() {
@@ -33,7 +37,11 @@ function App() {
   const [globe, setGlobe] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem(LANGUAGE_KEY, currentLang);
+    try {
+      localStorage.setItem(LANGUAGE_KEY, currentLang);
+    } catch {
+      // storage unavailable
+    }
     document.documentElement.lang = currentLang;
   }, [currentLang]);
   const [currentLayer, setCurrentLayer] = useState<MapStyleId>('political');
@@ -59,9 +67,16 @@ function App() {
 
   const handleToolDone = useCallback(() => setActiveTool(null), []);
   const [MapContainer, setMapContainer] = useState<MapView | null>(null);
+  const [mapLoadFailed, setMapLoadFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    mapModule.then(module => { if (live) setMapContainer(() => module.default); }, error => console.error('[map] load:', error));
+    mapModule.then(
+      module => { if (live) setMapContainer(() => module.default); },
+      error => {
+        console.error('[map] load:', error);
+        if (live) setMapLoadFailed(true);
+      }
+    );
     return () => { live = false; };
   }, []);
   const [mapReady, setMapReady] = useState(false);
@@ -75,6 +90,20 @@ function App() {
     <LazyMotion features={domAnimation} strict>
     <MotionConfig reducedMotion="user">
       <div className="App">
+        {mapLoadFailed && (
+          <div role="alert" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center', gap: 12 }}>
+            <div>
+              <p style={{ margin: '0 0 12px', fontSize: 15 }}>Could not load the map. Check your connection and reload.</p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                style={{ padding: '8px 16px', borderRadius: 999, background: '#1e293b', color: '#fff', fontWeight: 500 }}
+              >
+                Reload
+              </button>
+            </div>
+          </div>
+        )}
         {MapContainer && (
           <MapContainer
             ref={mapRef}

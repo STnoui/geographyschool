@@ -22,7 +22,11 @@ function refEditDistance(a: string, b: string): number {
 function refLooseMatch(query: string, target: string, maxDist: number): boolean {
     if (query.length < 4) return false;
     if (target.includes(query)) return true;
-    return [0, 1, -1].some(extra => refEditDistance(query, target.slice(0, query.length + extra)) <= maxDist);
+    const extras = Array.from({ length: maxDist * 2 + 1 }, (_, i) => i - maxDist);
+    return extras.some(extra => {
+        const len = query.length + extra;
+        return len >= 1 && len <= target.length && refEditDistance(query, target.slice(0, len)) <= maxDist;
+    });
 }
 
 test('editDistanceWithin matches reference OSA exhaustively on 3-letter alphabet strings up to length 4', () => {
@@ -63,8 +67,13 @@ test('looseMatch matches reference on typos, swaps, insertions, deletions, and C
         ['abcd', 'wxyz', 2],
         ['varn', 'varna', 1],
         ['newyork', 'new york', 1],
+        ['philadphia', 'philadelphia', 2],
+        ['bucharesttt', 'bucharest', 2],
+        ['bbuucharest', 'bucharest city', 2],
     ];
     for (const [q, t, d] of cases) {
         assert.equal(looseMatch(q, t, d), refLooseMatch(q, t, d), `q=${q} t=${t} d=${d}`);
     }
+    assert.equal(looseMatch('philadphia', 'philadelphia', 2), true);
+    assert.equal(looseMatch('bbuucharest', 'bucharest city', 2), true);
 });

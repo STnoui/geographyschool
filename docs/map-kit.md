@@ -137,6 +137,6 @@ apps.
 
 - It is a free service run on free hosting: no uptime guarantee. If your app grows large, tell us first.
 - One script URL, always the latest version: `https://SITE/kit/map.js` updates when the site does.
-- First load is about 500 KB of JavaScript and CSS (gzip, MapLibre is most of it) plus map data; the browser caches it.
+- First load is about 355 KB of JavaScript and CSS plus ~155 KB for the MapLibre worker (~510 KB gzip total) plus map data; the browser caches it.
 - If your site sets a Content Security Policy, allow `https://SITE` in `script-src`, `style-src` and
   `connect-src`, the map sources above in `connect-src` and `img-src`, and `blob:` in `worker-src`.

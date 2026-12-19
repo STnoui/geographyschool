@@ -22,19 +22,24 @@ const entryToPlace: number[] = [];
 const loadedCountries = new Set<string>();
 let countryBboxes: Record<string, number[]> = {}; // [minLat, minLng, maxLat, maxLng, chunkCount?]
 let view: { lat: number; lng: number; zoom: number } | null = null;
-let lastSearch: { id: number; query: string; limit: number; lang: string } | null = null;
+let lastSearch: { client: number; id: number; query: string; limit: number; lang: string } | null = null;
+const lastByClient = new Map<number, { client: number; id: number; query: string; limit: number; lang: string }>();
 
 // called again whenever the index grows or online results arrive, so an early search fills in
-const answer = () => {
-    if (!lastSearch) return;
-    const { id, query, limit } = lastSearch;
-    const local = search(query, limit);
-    const found = onlineCache.get(onlineUrl(lastSearch)) ?? [];
-    // countries and cities lead; the streets, quarters and sights found online come before the
-    // villages that only share their name
-    const major = local.filter(loc => !SMALL.has(loc.type));
-    const minor = local.filter(loc => SMALL.has(loc.type));
-    post({ type: 'results', id, results: distinct([...major, ...found, ...minor], limit) });
+const answer = (onlyClient?: number) => {
+    const targets = onlyClient !== undefined
+        ? (lastByClient.has(onlyClient) ? [lastByClient.get(onlyClient)!] : [])
+        : [...lastByClient.values()];
+    for (const req of targets) {
+        const { client, id, query, limit } = req;
+        const local = search(query, limit);
+        const found = onlineCache.get(onlineUrl(req)) ?? [];
+        // countries and cities lead; the streets, quarters and sights found online come before the
+        // villages that only share their name
+        const major = local.filter(loc => !SMALL.has(loc.type));
+        const minor = local.filter(loc => SMALL.has(loc.type));
+        post({ type: 'results', client, id, results: distinct([...major, ...found, ...minor], limit) });
+    }
 };
 
 // ---------- streets, quarters and sights: Photon (komoot's free OpenStreetMap search) ----------
@@ -128,7 +133,7 @@ function searchOnline() {
             .then(({ features }) => {
                 if (onlineCache.size >= ONLINE_CACHE_SIZE) onlineCache.delete(onlineCache.keys().next().value!);
                 onlineCache.set(url, sortOnline(features.map(fromPhoton).filter(loc => loc !== null)));
-                if (lastSearch && onlineUrl(lastSearch) === url) answer();
+                if (lastSearch && onlineUrl(lastSearch) === url) answer(lastSearch.client);
             })
             // offline or refused: search still answers from the places it holds
             .catch(error => { if (!request.signal.aborted) console.warn('[search] online:', error); });
@@ -365,8 +370,14 @@ self.onmessage = (event: MessageEvent<SearchRequest>) => {
         view = message;
         return;
     }
+    if (message.type === 'close') {
+        lastByClient.delete(message.client);
+        if (lastSearch?.client === message.client) lastSearch = null;
+        return;
+    }
     lastSearch = message;
-    answer();
+    lastByClient.set(message.client, message);
+    answer(message.client);
     searchOnline();
     void loadCountryInView().then(grew => {
         if (grew) answer();

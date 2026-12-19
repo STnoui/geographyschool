@@ -1,5 +1,5 @@
 // The map kit: this site's map for other people's pages, without the teaching tools. Built to /kit/map.js
-// (vite.config.ts); docs/map-kit.md is the guide. Everything loads from this site, whatever page imports it.
+// (vite.kit.config.ts); docs/map-kit.md is the guide. Everything loads from this site, whatever page imports it.
 // No satellite view: its imagery (Esri, EOX) is licensed for this site's non-commercial use only.
 import type { Map as MapLibre } from 'maplibre-gl';
 import type { MapLanguage } from '../components/Map/mapMeta';
@@ -38,7 +38,7 @@ export interface KitMap {
 /** resolves once the map has loaded; the container needs a height */
 export async function createMap(container: HTMLElement, options: MapOptions = {}): Promise<KitMap> {
     // loaded here, not imported above, so that the stylesheets come with them
-    const [{ createMapController }, { credits }, { translations }, { searchPlaces }, maplibre] = await Promise.all([
+    const [{ createMapController }, { credits }, { translations }, { createSearchClient }, maplibre] = await Promise.all([
         import('../components/Map/mapController'),
         import('../components/Map/mapMeta'),
         import('../utils/translations'),
@@ -46,6 +46,7 @@ export async function createMap(container: HTMLElement, options: MapOptions = {}
         import('maplibre-gl'),
         import('maplibre-gl/dist/maplibre-gl.css')
     ]);
+    const searchClient = createSearchClient();
     let style: MapStyle = options.style ?? 'political';
     let language: MapLanguage = options.language ?? 'en';
     let topoMaps: string[] = [];
@@ -100,8 +101,11 @@ export async function createMap(container: HTMLElement, options: MapOptions = {}
             showRegions: controller.setAdminCountry,
             setTerrain3D: controller.setTerrain3D,
             flyTo: (center, zoom) => controller.flyTo(center, zoom),
-            search: (query, onResults, limit = 8) => searchPlaces(query, limit, language, onResults),
-            destroy: controller.destroy
+            search: (query, onResults, limit = 8) => searchClient.search(query, limit, language, onResults),
+            destroy: () => {
+                searchClient.destroy();
+                controller.destroy();
+            }
         };
     });
 }

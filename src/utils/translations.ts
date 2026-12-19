@@ -35,6 +35,7 @@ export interface Translation {
     search: {
         noResults: string;
         loading: string;
+        loadFailed: string;
         continent: string;
         ocean: string;
         country: string;
@@ -118,6 +119,7 @@ export const translations: Record<SupportedLanguage, Translation> = {
         search: {
             noResults: 'No locations found for',
             loading: 'Loading search...',
+            loadFailed: 'Search could not load. Please try again.',
             continent: 'Continent',
             ocean: 'Ocean',
             country: 'Country',
@@ -198,6 +200,7 @@ export const translations: Record<SupportedLanguage, Translation> = {
         search: {
             noResults: 'Не са намерени локации за',
             loading: 'Зареждане на търсене...',
+            loadFailed: 'Търсенето не можа да се зареди. Опитайте отново.',
             continent: 'Континент',
             ocean: 'Океан',
             country: 'Държава',
@@ -278,6 +281,7 @@ export const translations: Record<SupportedLanguage, Translation> = {
         search: {
             noResults: 'Nessuna posizione trovata per',
             loading: 'Caricamento ricerca...',
+            loadFailed: 'Impossibile caricare la ricerca. Riprova.',
             continent: 'Continente',
             ocean: 'Oceano',
             country: 'Paese',

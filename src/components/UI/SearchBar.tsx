@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { memo, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { SearchCloseIcon } from './icons';
 import SearchDropdown from './SearchDropdown';
 import { initializeSearchEngine, searchPlaces, type SearchResult } from '../../utils/searchEngine';
@@ -22,31 +22,51 @@ const SearchBar = ({ translations, language, onOpenChange, onBodyHeight, onSelec
     const [query, setQuery] = useState('');
     const [open, setOpen] = useState(false);
     const [ready, setReady] = useState(false);
+    const [failed, setFailed] = useState(false);
     const [answer, setAnswer] = useState<{ query: string; results: SearchResult[] }>({ query: '', results: [] });
     const [selected, setSelected] = useState(0);
     const [bodyHeight, setBodyHeight] = useState(0);
     const input = useRef<HTMLInputElement>(null);
+    const listboxId = useId();
     const trimmed = query.trim();
 
     // the place data is most of a megabyte: fetched when the pointer reaches the bar (or it gets focus),
     // so a lesson that never searches never downloads it
-    const boot = () => void initializeSearchEngine().then(() => setReady(true), error => console.error('[search]', error));
+    const boot = () => {
+        setFailed(false);
+        void initializeSearchEngine().then(
+            () => { setReady(true); setFailed(false); },
+            error => { console.error('[search]', error); setFailed(true); }
+        );
+    };
 
     useEffect(() => onOpenChange(open), [open, onOpenChange]);
 
     useEffect(() => {
         if (!open || !trimmed) return;
-        const timer = window.setTimeout(() => searchPlaces(trimmed, MAX_RESULTS, language, results => {
-            setAnswer({ query: trimmed, results });
-            setSelected(0);
-        }), DEBOUNCE_MS);
+        const timer = window.setTimeout(() => searchPlaces(
+            trimmed,
+            MAX_RESULTS,
+            language,
+            results => {
+                setReady(true);
+                setFailed(false);
+                setAnswer({ query: trimmed, results });
+                setSelected(0);
+            },
+            error => {
+                console.error('[search]', error);
+                setFailed(true);
+            }
+        ), DEBOUNCE_MS);
         return () => window.clearTimeout(timer);
     }, [open, trimmed, language]);
 
     // results of an earlier query stay up while the next one is on its way
     const results = open && trimmed ? answer.results : [];
-    const status = !ready ? 'loading' : results.length ? 'results' : 'empty';
-    const showBody = open && Boolean(trimmed) && (!ready || results.length > 0 || answer.query === trimmed);
+    const activeIndex = results.length ? Math.min(selected, results.length - 1) : -1;
+    const status = failed ? 'error' : !ready ? 'loading' : results.length ? 'results' : 'empty';
+    const showBody = open && Boolean(trimmed) && (failed || !ready || results.length > 0 || answer.query === trimmed);
     useEffect(() => onBodyHeight(showBody ? bodyHeight : 0), [showBody, bodyHeight, onBodyHeight]);
 
     const close = () => {
@@ -96,6 +116,11 @@ const SearchBar = ({ translations, language, onOpenChange, onBodyHeight, onSelec
                 <input
                     ref={input}
                     type="text"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={showBody}
+                    aria-controls={showBody && status === 'results' ? listboxId : undefined}
+                    aria-activedescendant={showBody && status === 'results' && activeIndex >= 0 ? `${listboxId}-option-${activeIndex}` : undefined}
                     className="search-input"
                     value={query}
                     placeholder={translations.ui.searchPlaceholder}
@@ -109,11 +134,12 @@ const SearchBar = ({ translations, language, onOpenChange, onBodyHeight, onSelec
                 />
             </div>
             <SearchDropdown
+                listboxId={listboxId}
                 results={results}
                 status={status}
                 isVisible={showBody}
                 onHeight={setBodyHeight}
-                selectedIndex={Math.min(selected, results.length - 1)}
+                selectedIndex={Math.max(0, activeIndex)}
                 onSelect={select}
                 onHover={setSelected}
                 highlightText={trimmed}

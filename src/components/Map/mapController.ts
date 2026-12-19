@@ -17,7 +17,7 @@ import { prefetchOmtTile, registerOmtProtocol, warmOmtRemote } from './omtProtoc
 import { prefetchSatTile, registerSatProtocol, SAT_PROTOCOL } from './satProtocol';
 import { DEM_PROTOCOL, registerDemProtocol } from './demProtocol';
 import { flushZoomBurst, isZoomBurstActive, onWheelZoom, onZoomEnd, onZoomStart, onZoomTick } from './zoomBurst';
-import { installPrewarmedWorkerHandoff } from './prewarm';
+import { installPrewarmedWorkerHandoff, restorePrewarmedWorkerHandoff } from './prewarm';
 import type { createSatelliteBuildings } from './satelliteBuildings';
 import { setSearchView } from '../../utils/searchEngine';
 import type { Translation } from '../../utils/translations';
@@ -123,19 +123,23 @@ const PHOTO_ZOOM = 16;
  */
 function photoTiles({ lng, lat }: { lng: number; lat: number }): HTMLImageElement[] {
     const tile = 128; // CSS px per tile of zoom PHOTO_ZOOM + 1
+    const tilesPerAxis = 2 ** (PHOTO_ZOOM + 1);
     const world = 2 ** PHOTO_ZOOM * 256;
-    const sin = Math.sin(lat * Math.PI / 180);
+    const clampedLat = Math.max(-85.05112878, Math.min(85.05112878, lat));
+    const sin = Math.sin(clampedLat * Math.PI / 180);
     const x = (lng + 180) / 360 * world - PHOTO.width / 2;
     const y = (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * world - PHOTO.height / 2;
     const images: HTMLImageElement[] = [];
     for (let ty = Math.floor(y / tile); ty * tile < y + PHOTO.height; ty++) {
+        if (ty < 0 || ty >= tilesPerAxis) continue;
         for (let tx = Math.floor(x / tile); tx * tile < x + PHOTO.width; tx++) {
+            const wx = ((tx % tilesPerAxis) + tilesPerAxis) % tilesPerAxis;
             const img = document.createElement('img');
             img.alt = '';
             img.style.left = `${tx * tile - x}px`;
             img.style.top = `${ty * tile - y}px`;
             img.onload = () => img.classList.add('is-loaded');
-            img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${PHOTO_ZOOM + 1}/${ty}/${tx}`;
+            img.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${PHOTO_ZOOM + 1}/${ty}/${wx}?blankTile=false`;
             images.push(img);
         }
     }
@@ -206,6 +210,7 @@ export function createMapController(container: HTMLElement, callbacks: MapCallba
     });
     map.touchZoomRotate.disableRotation();
     map.keyboard.disableRotation();
+    restorePrewarmedWorkerHandoff();
 
     map.setMissingStyleImageResolver(id => {
         const image = placeIcon(id);
@@ -691,7 +696,7 @@ export function createMapController(container: HTMLElement, callbacks: MapCallba
     };
 
     // ---------- markers ----------
-    const pins = new Set<{ close: () => void }>();
+    const pins = new Set<{ close: () => void; dispose: () => void }>();
 
     const addMarker = (clicked: MapLngLat) => {
         // a click on a repeated world copy reports a longitude past ±180
@@ -717,20 +722,24 @@ export function createMapController(container: HTMLElement, callbacks: MapCallba
         part('.popup-btn-primary span', content).textContent = text.openInGoogleMaps;
         part('.popup-btn-danger', content).title = text.removeMarker;
         part('.popup-btn-danger', content).ariaLabel = text.removeMarker;
+        let copyTimer = 0;
+        let removeTimer = 0;
+        let closing = 0;
         part('.popup-coords', content).addEventListener('click', () => {
             void navigator.clipboard.writeText(coordinates).then(() => {
+                if (destroyed) return;
                 part('.popup-coords-icon', content).innerHTML = ICON_CHECK;
                 part('.popup-coords', content).classList.add('is-copied');
-                later(`copied:${coordinates}`, 1400, () => {
+                window.clearTimeout(copyTimer);
+                copyTimer = window.setTimeout(() => {
                     part('.popup-coords-icon', content).innerHTML = ICON_COPY;
                     part('.popup-coords', content).classList.remove('is-copied');
-                });
+                }, 1400);
             }, error => console.error('[map] clipboard:', error));
         });
         part<HTMLAnchorElement>('.popup-btn-primary', content).href = `https://www.google.com/maps?q=${lngLat.lat},${lngLat.lng}`;
 
         const popup = new Popup({ offset: 48, closeButton: false, closeOnClick: false, maxWidth: 'none' }).setDOMContent(content).setLngLat(clicked);
-        let closing = 0;
         const open = () => {
             window.clearTimeout(closing);
             content.classList.remove('popup-closing');
@@ -739,9 +748,17 @@ export function createMapController(container: HTMLElement, callbacks: MapCallba
         const close = () => {
             if (!popup.isOpen()) return;
             content.classList.add('popup-closing');
-            closing = window.setTimeout(() => popup.remove(), POPUP_EXIT_MS);
+            window.clearTimeout(closing);
+            closing = window.setTimeout(() => {
+                if (!destroyed) popup.remove();
+            }, POPUP_EXIT_MS);
         };
-        const record = { close };
+        const dispose = () => {
+            window.clearTimeout(copyTimer);
+            window.clearTimeout(closing);
+            window.clearTimeout(removeTimer);
+        };
+        const record = { close, dispose };
         pins.add(record);
         open();
 
@@ -752,9 +769,12 @@ export function createMapController(container: HTMLElement, callbacks: MapCallba
         });
         content.querySelector('.popup-btn-danger')!.addEventListener('click', () => {
             pins.delete(record);
+            window.clearTimeout(copyTimer);
             close();
             pin.classList.add('map-pin-removing');
-            window.setTimeout(() => marker.remove(), POPUP_EXIT_MS);
+            removeTimer = window.setTimeout(() => {
+                if (!destroyed) marker.remove();
+            }, POPUP_EXIT_MS);
         });
     };
 
@@ -890,6 +910,10 @@ export function createMapController(container: HTMLElement, callbacks: MapCallba
                     SATELLITE_LAYERS.forEach(([layer]) => setVisible(layer, false));
                 } else {
                     TOPO_OVERVIEW_LAYER_IDS.forEach(layer => setVisible(layer, false));
+                    if (map.getPaintProperty('topo-relief', 'color-relief-opacity') !== 0) {
+                        map.setPaintProperty('topo-relief', 'color-relief-opacity', 0);
+                        map.setPaintProperty('topo-hillshade', 'hillshade-exaggeration', 0);
+                    }
                     SATELLITE_LAYERS.forEach(([layer]) => setVisible(layer, false));
                 }
             });
@@ -1034,6 +1058,7 @@ export function createMapController(container: HTMLElement, callbacks: MapCallba
             }
             navigator.geolocation.getCurrentPosition(
                 ({ coords }) => {
+                    if (destroyed) return resolve();
                     const at: [number, number] = [coords.longitude, coords.latitude];
                     map.flyTo({ center: at, zoom: 14, essential: true });
                     userDot?.remove();
@@ -1041,6 +1066,7 @@ export function createMapController(container: HTMLElement, callbacks: MapCallba
                     resolve();
                 },
                 error => {
+                    if (destroyed) return resolve();
                     console.error('[map] geolocation:', error);
                     alert(callbacks.text().controls.locateFailed);
                     resolve();
@@ -1056,6 +1082,8 @@ export function createMapController(container: HTMLElement, callbacks: MapCallba
             roofs?.destroy();
             cancelAnimationFrame(frame);
             rulerMarker.remove();
+            pins.forEach(pin => pin.dispose());
+            pins.clear();
             timers.forEach(id => window.clearTimeout(id));
             map.remove();
         }

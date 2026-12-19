@@ -56,10 +56,11 @@ const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
 /** 10° latitude/longitude grid; built lazily the first time the grid overlay is turned on */
 export const buildGraticule = (): FeatureCollection => {
     const features: FeatureCollection['features'] = [];
-    const line = (value: number, coordinates: number[][]) =>
-        features.push({ type: 'Feature', properties: { value: `${value}°` }, geometry: { type: 'LineString', coordinates } });
-    for (let lng = -180; lng <= 180; lng += 10) line(lng, [[lng, -85], [lng, 0], [lng, 85]]);
-    for (let lat = -80; lat <= 80; lat += 10) line(lat, Array.from({ length: 37 }, (_, i) => [-180 + i * 10, lat]));
+    const line = (value: string, coordinates: number[][]) =>
+        features.push({ type: 'Feature', properties: { value }, geometry: { type: 'LineString', coordinates } });
+    // keep the -180° seam line for flat Mercator, omit its duplicate label where it meets +180° on the globe
+    for (let lng = -180; lng <= 180; lng += 10) line(lng === -180 ? '' : `${lng}°`, [[lng, -85], [lng, 0], [lng, 85]]);
+    for (let lat = -80; lat <= 80; lat += 10) line(`${lat}°`, Array.from({ length: 37 }, (_, i) => [-180 + i * 10, lat]));
     return { type: 'FeatureCollection', features };
 };
 

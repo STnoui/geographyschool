@@ -77,10 +77,10 @@ export function looseMatch(query: string, lowerTarget: string, maxDist: number):
     if (lowerTarget.includes(query)) return true;
     const tLen = lowerTarget.length;
     if (tLen + maxDist < qLen) return false;
-    // a missing or extra letter makes the typed start one shorter or longer than the real one
-    const len0 = Math.min(tLen, qLen);
-    if (editDistanceWithin(query, lowerTarget, len0, maxDist) <= maxDist) return true;
-    if (tLen > qLen && editDistanceWithin(query, lowerTarget, qLen + 1, maxDist) <= maxDist) return true;
-    if (qLen > 1 && tLen >= qLen - 1 && editDistanceWithin(query, lowerTarget, qLen - 1, maxDist) <= maxDist) return true;
+    // a missing or extra letter (up to maxDist) makes the typed start shorter or longer than the real one
+    for (let extra = -maxDist; extra <= maxDist; extra++) {
+        const bLen = qLen + extra;
+        if (bLen >= 1 && bLen <= tLen && editDistanceWithin(query, lowerTarget, bLen, maxDist) <= maxDist) return true;
+    }
     return false;
 }

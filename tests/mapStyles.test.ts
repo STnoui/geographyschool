@@ -26,6 +26,7 @@ import {
     RELIEF_SHADE_LAYER_ID,
     ADMIN_TEXT,
     ADMIN_HALO,
+    buildGraticule,
     mapStyle,
     type MapStyleId
 } from '../src/components/Map/mapStyles.ts';
@@ -218,4 +219,14 @@ test('every fontstack the style names is served by this site', async () => {
             assert.ok(existsSync(new URL(`../public/fonts/glyphs/${font}/${range}.pbf`, import.meta.url)), `${font} ${range} is not in public/fonts/glyphs`);
         }
     }
+});
+
+test('buildGraticule keeps both antimeridian lines without duplicating the label', () => {
+    const graticule = buildGraticule();
+    const meridians = graticule.features.filter(f => f.geometry.type === 'LineString' && f.geometry.coordinates.length === 3);
+    const westEdge = meridians.find(f => f.geometry.type === 'LineString' && f.geometry.coordinates[0][0] === -180);
+    const eastEdge = meridians.find(f => f.geometry.type === 'LineString' && f.geometry.coordinates[0][0] === 180);
+    assert.ok(westEdge && eastEdge, 'both -180 and +180 seam lines must exist for flat Mercator');
+    assert.equal(westEdge.properties?.value, '');
+    assert.equal(eastEdge.properties?.value, '180°');
 });

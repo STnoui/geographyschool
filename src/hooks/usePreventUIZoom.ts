@@ -60,8 +60,9 @@ export function usePreventUIZoom() {
         const handleTouchEnd = (e: TouchEvent) => {
             const now = Date.now();
             if (now - lastTouchEnd <= 300) {
-                // Double tap detected
-                if (!isMapElement(e.target)) {
+                const isZoomBtn = e.target instanceof Element && e.target.closest('.zoom-btn') !== null;
+                // rapid taps on zoom buttons must still fire clicks (body has touch-action: manipulation)
+                if (!isMapElement(e.target) && !isZoomBtn) {
                     e.preventDefault();
                 }
             }

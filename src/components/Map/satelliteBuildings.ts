@@ -118,7 +118,13 @@ export function createSatelliteBuildings(map: MapLibre, options: SatelliteBuildi
 
     const loadTilePixels = (z: number, tx: number, ty: number): Promise<Uint8ClampedArray | null> => {
         const key = `${z}/${ty}/${tx}`;
-        if (tilePixels.has(key)) return Promise.resolve(tilePixels.get(key) ?? null);
+        if (tilePixels.has(key)) {
+            const cached = tilePixels.get(key) ?? null;
+            // refresh LRU order
+            tilePixels.delete(key);
+            tilePixels.set(key, cached);
+            return Promise.resolve(cached);
+        }
         const existing = pendingTiles.get(key);
         if (existing) return existing;
 
@@ -165,7 +171,14 @@ export function createSatelliteBuildings(map: MapLibre, options: SatelliteBuildi
         const features = map.queryRenderedFeatures({ layers: visibleLayers });
         if (!features.length) return;
 
-        if (sampled.size > MAX_SAMPLED_CACHE) sampled.clear();
+        if (sampled.size > MAX_SAMPLED_CACHE) {
+            // drop the oldest half so we avoid re-sampling every visible building at once
+            let drop = Math.floor(MAX_SAMPLED_CACHE / 2);
+            for (const entry of sampled) {
+                sampled.delete(entry);
+                if (--drop <= 0) break;
+            }
+        }
         // On pitched 3D views MapLibre's LOD loads ~0.5-1 zoom coarser than flat zoom+1: matching the
         // loaded tile zoom hits satProtocol's in-memory cache instead of downloading dozens of z16+ tiles.
         const pitchOffset = map.getPitch() > 25 ? 0.5 : 0;
@@ -234,7 +247,10 @@ export function createSatelliteBuildings(map: MapLibre, options: SatelliteBuildi
             if (on === active) return;
             active = on;
             if (on) void sampleVisible();
-            else epoch++;
+            else {
+                epoch++;
+                tilePixels.clear();
+            }
         },
         destroy() {
             active = false;
